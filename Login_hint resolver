@@ -1,0 +1,42 @@
+var ScriptName = "LoginHintResolver";
+logger.error("*************** Script: " + ScriptName + " starting.");
+
+try {
+    var loginHint = null;
+
+    // Primary: Get login_hint from oidcLoginHint cookie (set by AM in OIDC/PAR flows)
+    if (typeof requestCookies !== 'undefined' && requestCookies && requestCookies.containsKey("oidcLoginHint")) {
+        loginHint = requestCookies.oidcLoginHint;
+        logger.error("✅ login_hint retrieved from oidcLoginHint cookie: " + loginHint);
+    }
+
+    // Fallback: Attempt to get login_hint from request parameters (e.g., direct query param)
+    if (!loginHint && typeof requestParameters !== 'undefined' && requestParameters) {
+        var loginHintParam = requestParameters.get("login_hint");
+        if (loginHintParam && loginHintParam.length > 0) {
+            loginHint = loginHintParam.get(0); // requestParameters returns a List
+            logger.error("✅ login_hint retrieved from requestParameters: " + loginHint);
+        }
+    }
+
+    // Process and store the hint if found
+    if (loginHint) {
+        logger.error("✅ login_hint retrieved successfully: " + loginHint);
+        
+        nodeState.putShared("login_hint", loginHint);
+        
+        // Extract username if login_hint is in 'key=value' format (e.g., username=testuser1)
+        var username = loginHint.includes('=') ? loginHint.split('=')[1] : loginHint;
+        logger.error("✅ Extracted username: " + username);
+        nodeState.putShared("username", username);
+        
+        action.goTo("true");
+    } else {
+        logger.error("⚠️ login_hint not found. Proceeding without a hint.");
+        action.goTo("false"); // Changed to "false" for graceful continuation (adjust as needed)
+    }
+
+} catch (e) {
+    logger.error("❌ Script error: " + e);
+    action.goTo("error");
+}
